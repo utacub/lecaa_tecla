@@ -266,6 +266,40 @@ const Music = {
   },
 };
 
+/* locucions dels tutorials: veus enregistrades (ElevenLabs) per a cada consigna i idioma, triades per la clau
+   FNV-1a del text traduït; si una frase no en té, la diu la veu sintètica com abans */
+const TutClips = {
+  audio: null, finished: null,
+  key(txt) {
+    let h = 0x811c9dc5;
+    for (const b of new TextEncoder().encode(String(txt))) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, "0");
+  },
+  url(txt, language = LANG) { const bank = typeof TUT_AUDIO !== "undefined" && TUT_AUDIO[language]; return (bank && bank[this.key(txt)]) || null; },
+  playing() { return !!this.audio; },
+  // resol true quan acaba i false si no s'ha pogut reproduir (aleshores es fa servir la veu sintètica)
+  play(url) {
+    this.stop();
+    return new Promise(resolve => {
+      let started = false;
+      try {
+        const a = new Audio(url); a.volume = voiceCfg().volume; this.audio = a;
+        this.finished = ok => resolve(ok);
+        const end = ok => { if (this.audio === a) this.stop(ok); };
+        a.onended = () => end(true); a.onerror = () => end(started);
+        Audio2.duck("tutorial", true);
+        a.play().then(() => { started = true; }).catch(() => end(false));
+      } catch (e) { this.stop(false); }
+    });
+  },
+  stop(ok = true) {
+    const a = this.audio; this.audio = null;
+    if (a) { a.onended = a.onerror = null; try { a.pause(); } catch (e) {} }
+    Audio2.duck("tutorial", false);
+    const f = this.finished; this.finished = null; if (f) f(ok);
+  },
+};
+
 /* veu: passa pel gestor de motors (tts.js: veus del navegador o Piper); subtítol sempre */
 const Voice = {
   last: "", caption: "", capT: 0, ready: false, token: 0,
@@ -275,7 +309,7 @@ const Voice = {
     txt = String(txt);
     if (this.isShort(txt)) return this.sayItem(txt, o);
     txt = L_(txt); // les frases dels jocs, en català, es diuen en l'idioma triat
-    return this.sequence([{ text: txt }], { ...o, caption: o.caption || txt });
+    return this.sequence([{ text: txt, clip: TutClips.url(txt) }], { ...o, caption: o.caption || txt });
   },
   sayItem(item, o = {}) {
     const raw = String(item).normalize("NFC").trim(), chars = Array.from(lower(raw));
@@ -298,9 +332,13 @@ const Voice = {
     if (!Settings.voice && !o.force) return;
     for (const part of parts) {
       if (token !== this.token) return;
-      try { if (part.letter != null) await Phon.playAsync(part.letter); else if (part.text.trim()) await TTS.say(part.text); } catch (e) {}
+      try {
+        if (part.letter != null) await Phon.playAsync(part.letter);
+        else if (part.clip && await TutClips.play(part.clip)) { /* locució enregistrada */ }
+        else if (token === this.token && part.text.trim()) await TTS.say(part.text);
+      } catch (e) {}
       if (token !== this.token) return;
     }
   },
-  stop() { this.token++; this.caption = ""; this.capT = 0; try { TTS.stop(); Phon.stop(); } catch (e) {} },
+  stop() { this.token++; this.caption = ""; this.capT = 0; try { TTS.stop(); Phon.stop(); TutClips.stop(); } catch (e) {} },
 };
