@@ -32,8 +32,13 @@ phon_root = os.path.join(ROOT, "assets", "sons", "phonemes")
 phon = json.load(open(os.path.join(phon_root, "manifest.json"), encoding="utf-8"))
 phon_audio = {name: "data:" + meta["mime"] + ";base64," + base64.b64encode(open(os.path.join(phon_root, name), "rb").read()).decode()
               for name, meta in phon["files"].items()}
+# Locucions dels tutorials (ElevenLabs): una per consigna i idioma, amb la clau FNV-1a del text traduït (assets/veus/manifest.json).
+veus_root = os.path.join(ROOT, "assets", "veus")
+veus = json.load(open(os.path.join(veus_root, "manifest.json"), encoding="utf-8"))
+tut_audio = {lang: {key: "data:audio/mpeg;base64," + base64.b64encode(open(os.path.join(veus_root, lang, key + ".mp3"), "rb").read()).decode()
+                    for key in sorted(info["clips"])} for lang, info in veus["languages"].items()}
 # El logo de la UTAC és el mateix fitxer que el primer dels crèdits: si coincideix, no s'incrusta dues vegades.
-js = f"const PHON_BANK = {json.dumps(phon['languages'])};\nconst PHON_AUDIO = {json.dumps(phon_audio)};\n" + f"const CREDIT_LOGOS = {json.dumps(credit_logos)};\n" + (f"const LOGO_UTAC = CREDIT_LOGOS[{credit_logos.index(utac)}];\n" if utac in credit_logos else f"const LOGO_UTAC = {json.dumps(utac)};\n") + f"const LOGO_SVG_P = {json.dumps(logoP)};\nconst LOGO_SVG_W = {json.dumps(logoW)};\n" + "\n".join(parts)
+js = f"const TUT_AUDIO = {json.dumps(tut_audio)};\n" + f"const PHON_BANK = {json.dumps(phon['languages'])};\nconst PHON_AUDIO = {json.dumps(phon_audio)};\n" + f"const CREDIT_LOGOS = {json.dumps(credit_logos)};\n" + (f"const LOGO_UTAC = CREDIT_LOGOS[{credit_logos.index(utac)}];\n" if utac in credit_logos else f"const LOGO_UTAC = {json.dumps(utac)};\n") + f"const LOGO_SVG_P = {json.dumps(logoP)};\nconst LOGO_SVG_W = {json.dumps(logoW)};\n" + "\n".join(parts)
 # Només recursos optimitzats: les imatges font de references/ no entren a l'app.
 # Un recurs buit no ha de produir una compilació aparentment correcta.
 for asset_path in sorted(glob.glob(os.path.join(ROOT, "assets", "art", "*.webp"))):

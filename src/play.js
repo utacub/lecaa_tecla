@@ -166,7 +166,8 @@ class GameScene {
         if (k) { this.demoKey = { k, t: 0 }; this.g.onKey && this.g.onKey(k); }
       }
       if (this.demoKey) this.demoKey.t += dt;
-      if (this.st > (this.def.demoTime || 9) || this.demoDone) this.startPlay();
+      // la partida no comença fins que acaba la locució de la consigna (com a molt, 20 s)
+      if ((this.st > (this.def.demoTime || 9) || this.demoDone) && !(TutClips.playing() && this.st < 20)) this.startPlay();
     }
     if (a.freeze > 0) { a.freeze -= dt; return; }
     a.t += dt; a.idle += dt;
