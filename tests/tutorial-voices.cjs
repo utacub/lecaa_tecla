@@ -1,4 +1,4 @@
-// Comprova que cada consigna de cada joc i nivell té locució enregistrada en els 6 idiomes,
+// Comprova que cada consigna de cada joc i nivell (i l'explicació del viatge en vaixell) té locució enregistrada en els 6 idiomes,
 // que l'explicació la reprodueix (no la veu sintètica) i que la partida espera que acabi.
 // Ús: node tests/tutorial-voices.cjs dist/LECAA-Tecla.html
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -17,6 +17,12 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
       const r = await page.evaluate(async () => {
         const missing = [];
         for (const d of Games.sorted()) for (let l = 1; l <= 6; l++) { const g = d.goal(l); if (!TutClips.url(L_(g))) missing.push(d.id + '/' + l + ': ' + g); }
+        // per defecte l'explicació només sona el primer cop de cada jugador
+        if (Settings.intro !== 'primer') missing.push('defecte: ' + Settings.intro);
+        const pr = { id: 'prova' + Math.random() };
+        if (!introWanted({ id: 99 }, pr) || introWanted({ id: 99 }, pr)) missing.push('primer cop');
+        // explicació del viatge en vaixell (calibratge)
+        if (!TutClips.url(L_('Troba cada lletra al teclat.'))) missing.push('viatge: ' + L_('Troba cada lletra al teclat.'));
         // l'explicació real del joc 1: sona la locució, no el TTS, i la partida no comença abans que acabi
         Settings.voice = true; Settings.intro = 'sempre'; let tts = 0; const say = TTS.say; TTS.say = async () => { tts++; };
         const sc = new GameScene(Games.byId[1], 1, null); sc.enter();

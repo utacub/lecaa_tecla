@@ -53,7 +53,7 @@ class Typer {
 
 /* explicació del minijoc: sempre, només el primer cop de cada jugador, o mai (opció de la rodeta de l'illa) */
 function introWanted(def, profile) {
-  const m = Settings.intro || "sempre"; if (m === "mai") return false;
+  const m = Settings.intro || "primer"; if (m === "mai") return false;
   const key = "introSeen." + (profile ? profile.id : "x"), seen = Store.get(key) || {};
   if (m === "primer" && seen[def.id]) return false;
   seen[def.id] = 1; Store.set(key, seen); return true;
