@@ -39,7 +39,7 @@ const Store = {
 
 /* ---------- configuració (panell del docent) ---------- */
 const Settings = Object.assign({
-  intro: "sempre",     // explicació del minijoc: sempre, primer (només el primer cop) o mai
+  intro: "primer",     // explicació del minijoc: sempre, primer (només el primer cop de cada jugador, per defecte) o mai
   upper: true,        // mostrar les lletres en majúscula
   voice: true,         // veu
   sfx: true,           // efectes
@@ -53,6 +53,8 @@ const Settings = Object.assign({
   layoutFixed: false,  // si és fals, la disposició segueix l'idioma
 }, Store.get("settings", {}));
 function saveSettings() { Store.set("settings", Settings); }
+// 2026-12-02: el valor per defecte de l'explicació passa de "sempre" a "primer"; s'aplica una sola vegada als que ja tenien l'app
+if (!Settings.introDef2) { if (Settings.intro === "sempre") Settings.intro = "primer"; Settings.introDef2 = 1; saveSettings(); }
 const disp = s => Settings.upper ? s.toLocaleUpperCase("ca") : s;
 
 /* ---------- llenç i bucle ---------- */

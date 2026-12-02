@@ -862,7 +862,7 @@ const ISLAND_OPTS = [
   }],
   // columna dreta
   [L_("Teclat"), () => KB_LAYOUT, null, Object.keys(KB_LAYOUTS).map(k => [k, KB_LAYOUTS[k].label]), v => { if (v === KB_LAYOUT) return; Settings.layout = v; Settings.layoutFixed = v !== LANG_INFO.layout; saveSettings(); location.reload(); }],
-  [L_("Explicació del joc"), () => Settings.intro || "sempre", null, [["sempre", L_("Sempre")], ["primer", L_("El primer cop")], ["mai", L_("Mai")]], v => Settings.intro = v],
+  [L_("Explicació del joc"), () => Settings.intro || "primer", null, [["sempre", L_("Sempre")], ["primer", L_("El primer cop")], ["mai", L_("Mai")]], v => Settings.intro = v],
   [L_("Ajudes al teclat en pantalla"), () => Settings.hints, () => Settings.hints = !Settings.hints],
   [L_("Ajuda i pausa en errors"), () => Settings.errorSupport, () => Settings.errorSupport = !Settings.errorSupport],
   [L_("Moviment reduït"), () => Settings.reduceMotion, () => Settings.reduceMotion = !Settings.reduceMotion],
