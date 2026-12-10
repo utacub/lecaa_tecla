@@ -37,8 +37,12 @@ veus_root = os.path.join(ROOT, "assets", "veus")
 veus = json.load(open(os.path.join(veus_root, "manifest.json"), encoding="utf-8"))
 tut_audio = {lang: {key: "data:audio/mpeg;base64," + base64.b64encode(open(os.path.join(veus_root, lang, key + ".mp3"), "rb").read()).decode()
                     for key in sorted(info["clips"])} for lang, info in veus["languages"].items()}
+# Música de fons (Eleven Music): assets/musica/<peça>.mp3, ja tallada i normalitzada (tools/musica.sh). Va incrustada perquè
+# la versió instal·lable la desi tota per funcionar sense connexió.
+music_audio = {os.path.splitext(os.path.basename(f))[0]: "data:audio/mpeg;base64," + base64.b64encode(open(f, "rb").read()).decode()
+               for f in sorted(glob.glob(os.path.join(ROOT, "assets", "musica", "*.mp3")))}
 # El logo de la UTAC és el mateix fitxer que el primer dels crèdits: si coincideix, no s'incrusta dues vegades.
-js = f"const TUT_AUDIO = {json.dumps(tut_audio)};\n" + f"const PHON_BANK = {json.dumps(phon['languages'])};\nconst PHON_AUDIO = {json.dumps(phon_audio)};\n" + f"const CREDIT_LOGOS = {json.dumps(credit_logos)};\n" + (f"const LOGO_UTAC = CREDIT_LOGOS[{credit_logos.index(utac)}];\n" if utac in credit_logos else f"const LOGO_UTAC = {json.dumps(utac)};\n") + f"const LOGO_SVG_P = {json.dumps(logoP)};\nconst LOGO_SVG_W = {json.dumps(logoW)};\n" + "\n".join(parts)
+js = f"const MUSIC_AUDIO = {json.dumps(music_audio)};\n" + f"const TUT_AUDIO = {json.dumps(tut_audio)};\n" + f"const PHON_BANK = {json.dumps(phon['languages'])};\nconst PHON_AUDIO = {json.dumps(phon_audio)};\n" + f"const CREDIT_LOGOS = {json.dumps(credit_logos)};\n" + (f"const LOGO_UTAC = CREDIT_LOGOS[{credit_logos.index(utac)}];\n" if utac in credit_logos else f"const LOGO_UTAC = {json.dumps(utac)};\n") + f"const LOGO_SVG_P = {json.dumps(logoP)};\nconst LOGO_SVG_W = {json.dumps(logoW)};\n" + "\n".join(parts)
 # Només recursos optimitzats: les imatges font de references/ no entren a l'app.
 # Un recurs buit no ha de produir una compilació aparentment correcta.
 for asset_path in sorted(glob.glob(os.path.join(ROOT, "assets", "art", "*.webp"))):

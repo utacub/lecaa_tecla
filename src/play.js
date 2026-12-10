@@ -107,7 +107,7 @@ class GameScene {
     this.g = this.def.create(api);
   }
   enter() {
-    Music.play(this.def.music || "menu");
+    Music.play(this.def.music || "menu", this.def.musicTrack || ("g" + String(this.def.id).padStart(2, "0")));
     if (this.state === "intro") { Voice.say(this.def.goal(this.level)); } // només la consigna, sense el nom del joc
   }
   exit() { Voice.stop(); }

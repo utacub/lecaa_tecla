@@ -176,10 +176,17 @@ const Music = {
     funk:    { bpm: 106, root: 52, scale: [0, 2, 3, 5, 7, 9, 10], prog: [0, 0, 3, 0], lead: "triangle", voice: "electric", bass: "triangle", pat: "funk", vol: 0.75 },
     musicbox:{ bpm: 132, root: 72, scale: [0, 2, 4, 7, 9], prog: [0, 3, 4, 0], lead: "sine", bass: "sine", pat: "arp", vol: 0.7 },
   },
-  play(name) {
-    if (this.styleName === name) return;
-    this.stop(); this.styleName = name; this.wanted = name; this.style = this.STYLES[name] || this.STYLES.menu;
+  // name = estil procedural; track = peça enregistrada (MUSIC_AUDIO). Si la peça existeix, sona la peça;
+  // si no es pot descodificar o no n'hi ha, sona l'estil procedural com abans.
+  play(name, track) {
+    const key = (track || "") + "|" + name;
+    if (this.playKey === key && this.styleName) return;
+    this.stop(); this.playKey = key; this.styleName = name; this.wanted = name; this.wantedTrack = track || null; this.style = this.STYLES[name] || this.STYLES.menu;
     if (!Settings.music) return;
+    if (track && MusicTracks.has(track)) { MusicTracks.start(track, () => { if (this.playKey === key && this.styleName && !this.timer) this.startProcedural(); }); return; }
+    this.startProcedural();
+  },
+  startProcedural() {
     if (!Audio2.ensure()) return;
     this.bus = Audio2.ctx.createGain(); this.bus.gain.value = 0.0001;
     this.bus.gain.exponentialRampToValueAtTime(1, Audio2.now() + 0.18); this.bus.connect(Audio2.musBus);
@@ -187,11 +194,12 @@ const Music = {
     this.timer = setInterval(() => this.tick(), 60);
   },
   stop() {
-    if (this.timer) clearInterval(this.timer); this.timer = null; this.styleName = null;
+    MusicTracks.stop();
+    if (this.timer) clearInterval(this.timer); this.timer = null; this.styleName = null; this.playKey = null;
     const bus = this.bus; this.bus = null;
     if (bus && Audio2.ctx) { const now = Audio2.now(); bus.gain.cancelScheduledValues(now); bus.gain.setTargetAtTime(0, now, 0.025); setTimeout(() => bus.disconnect(), 180); }
   },
-  refresh() { const n = this.styleName || this.wanted; this.stop(); if (n) this.play(n); },
+  refresh() { const n = this.styleName || this.wanted, t = this.wantedTrack; this.stop(); if (n) this.play(n, t); },
   tick() {
     if (!Audio2.unlocked || !Audio2.ctx || document.hidden) { this.next = Audio2.now() + 0.1; return; }
     if (this.next < Audio2.now() - 0.25) this.next = Audio2.now() + 0.02;
@@ -265,6 +273,78 @@ const Music = {
     }
   },
 };
+
+/* música enregistrada (Eleven Music): una peça instrumental per escena i joc, incrustada a l'HTML (MUSIC_AUDIO, MP3)
+   perquè la versió instal·lable la desi tota sense connexió. Contra la monotonia: comença en un punt aleatori,
+   cada passada entra i surt amb un fos encadenat, i després de dues passades fa una pausa de silenci. */
+const MusicTracks = {
+  cache: new Map(), pending: new Map(), gen: 0, cur: null, timer: null,
+  FADE: 2.2,
+  has(id) { return typeof MUSIC_AUDIO !== "undefined" && !!MUSIC_AUDIO[id]; },
+  decode(id) {
+    if (this.cache.has(id)) { const b = this.cache.get(id); this.cache.delete(id); this.cache.set(id, b); return Promise.resolve(b); }
+    if (this.pending.has(id)) return this.pending.get(id);
+    const ctx = Audio2.ctx;
+    const p = (async () => {
+      const url = MUSIC_AUDIO[id], bin = atob(url.slice(url.indexOf(",") + 1)), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      // forma amb crides de retorn: també funciona als Safari antics, on decodeAudioData no retorna cap promesa
+      const buf = await new Promise((ok, ko) => { const r = ctx.decodeAudioData(bytes.buffer, ok, ko); if (r && r.then) r.then(ok, ko); });
+      this.cache.set(id, buf);
+      while (this.cache.size > 3) this.cache.delete(this.cache.keys().next().value); // cada peça descodificada ocupa uns 20-30 MB de memòria
+      return buf;
+    })();
+    this.pending.set(id, p); p.then(() => this.pending.delete(id), () => this.pending.delete(id));
+    return p;
+  },
+  start(id, fallback) {
+    this.stop(); const gen = ++this.gen;
+    const go = () => {
+      if (gen !== this.gen) return;
+      if (!Audio2.unlocked || !Audio2.ensure() || Audio2.ctx.state !== "running") { this.timer = setTimeout(go, 250); return; }
+      this.decode(id).then(buf => {
+        if (gen !== this.gen) return;
+        const bus = Audio2.ctx.createGain(); bus.gain.value = MUSIC_GAIN; bus.connect(Audio2.musBus);
+        this.cur = { id, buf, bus, srcs: [], passes: 0, gen };
+        this.pass(Audio2.now() + 0.05, rand(0, buf.duration * 0.6));
+      }).catch(() => { if (gen === this.gen) { this.gen++; if (fallback) fallback(); } });
+    };
+    go();
+  },
+  // una passada: de 'offset' fins al final, amb entrada i sortida suaus; programa la següent
+  pass(at, offset) {
+    const c = this.cur; if (!c || c.gen !== this.gen) return;
+    const ctx = Audio2.ctx, F = this.FADE, len = c.buf.duration - offset;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = c.buf; src.connect(g); g.connect(c.bus);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + F);
+    g.gain.setValueAtTime(1, at + len - F); g.gain.linearRampToValueAtTime(0, at + len);
+    src.start(at, offset); src.stop(at + len + 0.05);
+    c.srcs.push(src); src.onended = () => { c.srcs = c.srcs.filter(x => x !== src); try { g.disconnect(); } catch (e) {} };
+    c.passes++;
+    // després de dues passades, silenci de 15-30 s; si no, la següent entra encavalcada amb el final d'aquesta
+    const rest = c.passes % 2 === 0 ? rand(15, 30) : 0, next = at + len - (rest ? 0 : F) + rest;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.pass(Math.max(next, Audio2.now() + 0.05), 0), Math.max(0, (next - Audio2.now() - 1.5) * 1000));
+  },
+  stop() {
+    this.gen++; clearTimeout(this.timer); this.timer = null;
+    const c = this.cur; this.cur = null;
+    if (c && Audio2.ctx) {
+      const now = Audio2.now(); c.bus.gain.cancelScheduledValues(now); c.bus.gain.setValueAtTime(c.bus.gain.value, now); c.bus.gain.linearRampToValueAtTime(0, now + 0.4);
+      setTimeout(() => { c.srcs.forEach(x => { try { x.stop(); } catch (e) {} }); try { c.bus.disconnect(); } catch (e) {} }, 500);
+    }
+  },
+};
+// amb la pestanya amagada la música enregistrada s'atura (com la procedural) i torna en tornar-hi
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (MusicTracks.cur || MusicTracks.timer) { MusicTracks.stop(); MusicTracks.resume = true; } }
+  else if (MusicTracks.resume) { MusicTracks.resume = false; Music.refresh(); }
+});
+// guany de les peces dins el bus de música. Les peces estan normalitzades a -16 LUFS; amb 0,34 sonen uns 2 dB per sobre
+// de la música procedural anterior (mesurat amb OfflineAudioContext: ~-42 dBFS RMS enfront de -44 a -50), i continuen
+// baixant 12 dB quan parla la veu (Audio2.duck).
+const MUSIC_GAIN = 0.34;
 
 /* locucions dels tutorials: veus enregistrades (ElevenLabs) per a cada consigna i idioma, triades per la clau
    FNV-1a del text traduït; si una frase no en té, la diu la veu sintètica com abans */
