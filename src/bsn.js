@@ -134,7 +134,8 @@ class BlackWhiteScene {
     const fx = px + 440, fy = y - 14, fw = 300, editing = this.edit != null;
     const fov = Mouse.add(fx, fy, fw, 48, { click: () => { this.edit = ""; } });
     rr(ctx, fx, fy, fw, 48, 12); ctx.fillStyle = editing ? "#262626" : "#1E1E1E"; ctx.fill(); ctx.strokeStyle = editing ? "#9A9A9A" : fov ? "#5A5A5A" : "#3A3A3A"; ctx.stroke();
-    const shown = editing ? "•".repeat(this.edit.length) + (Math.floor(this.t * 2) % 2 ? "|" : " ") : this.o.pass ? "••••••" : "Clica per definir-ne una";
+    const typed = editing ? TextIn.field("bsn-contrasenya", this.edit, { max: 24, lower: true, onChange: v => { this.edit = v; } }) : "";
+    const shown = editing ? "•".repeat(Array.from(typed).length) + (Math.floor(this.t * 2) % 2 ? "|" : " ") : this.o.pass ? "••••••" : "Clica per definir-ne una";
     T(shown, fx + 16, fy + 25, { size: editing || this.o.pass ? 26 : 18, color: editing || this.o.pass ? "#E0E0E0" : "#7A7A7A", weight: 700 });
     if (editing) bsnBtn(ctx, fx + fw + 20, fy + 24, "Desar", () => this.savePass());
     y += 100;
@@ -154,7 +155,8 @@ class BlackWhiteScene {
     rr(ctx, px, py, pw, ph, 24); ctx.fillStyle = "#161616"; ctx.fill(); ctx.strokeStyle = "#3A3A3A"; ctx.lineWidth = 2; ctx.stroke();
     text(ctx, L_("Contrasenya"), W / 2, py + 52, { size: 28, weight: 900, font: FONT_T, color: "#F2F2F2" });
     rr(ctx, px + 60, py + 96, pw - 120, 56, 12); ctx.fillStyle = "#262626"; ctx.fill(); ctx.strokeStyle = P.err ? "#A85A50" : "#9A9A9A"; ctx.stroke();
-    text(ctx, "•".repeat(P.s.length) + (Math.floor(this.t * 2) % 2 ? "|" : " "), W / 2, py + 125, { size: 30, weight: 700, font: FONT_T, color: "#E0E0E0" });
+    const typed = TextIn.field("bsn-desbloqueig", P.s, { max: 24, lower: true, onChange: v => { P.s = v; P.err = false; } });
+    text(ctx, "•".repeat(Array.from(typed).length) + (Math.floor(this.t * 2) % 2 ? "|" : " "), W / 2, py + 125, { size: 30, weight: 700, font: FONT_T, color: "#E0E0E0" });
     if (P.err) text(ctx, L_("No és correcta"), W / 2, py + 180, { size: 19, weight: 700, font: FONT_L, color: "#C98A80" });
     bsnBtn(ctx, W / 2 - 16, py + 240, "Tornar", () => { this.prompt = null; }, { align: "right", w: 180 });
     bsnBtn(ctx, W / 2 + 16, py + 240, "Desbloquejar", () => this.tryUnlock(), { align: "left", w: 220 });
@@ -168,18 +170,13 @@ class BlackWhiteScene {
       Sfx.play("tick");
     } else { P.err = true; P.s = ""; }
   }
-  typeInto(k, cur, max = 24) {
-    if (k === "Backspace") return cur.slice(0, -1);
-    if (k.length === 1 && cur.length < max) return cur + k;
-    return cur;
-  }
   onKey(k) {
     if (this.prompt) {
-      if (k === "Enter") this.tryUnlock(); else if (k === "Escape") this.prompt = null; else { this.prompt.s = this.typeInto(k, this.prompt.s); this.prompt.err = false; }
+      if (k === "Enter") this.tryUnlock(); else if (k === "Escape") this.prompt = null; // les lletres arriben pel camp de text (TextIn)
       return;
     }
     if (this.panel) {
-      if (this.edit != null) { if (k === "Enter") this.savePass(); else if (k === "Escape") this.edit = null; else this.edit = this.typeInto(k, this.edit); }
+      if (this.edit != null) { if (k === "Enter") this.savePass(); else if (k === "Escape") this.edit = null; }
       return;
     }
     if (this.ok > 0 || k.length !== 1) return;
