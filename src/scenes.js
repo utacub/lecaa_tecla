@@ -184,7 +184,7 @@ function drawZoneBanner(x, bx, by, label, dark) {
 /* ---------- Portada ---------- */
 class TitleScene {
   constructor() { this.t = 0; this.escHeld = 0; this.credits = false; this.creditsT = 0; this.opts = false; this.optsT = 0; this.gulls = Array.from({ length: 5 }, (_, i) => ({ x: rand(0, W), y: rand(120, 300), s: rand(0.6, 1.1), v: rand(30, 60), p: rand(0, 6) })); }
-  enter() { Music.play("menu"); this.said = false; }
+  enter() { Music.play("menu", "menu"); this.said = false; }
   update(dt) {
     this.t += dt; this.creditsT = this.credits ? this.creditsT + dt : 0; this.optsT = this.opts ? this.optsT + dt : 0; this.gulls.forEach(g => { g.x += g.v * dt; if (g.x > W + 60) g.x = -60; });
     if (Input.held["Escape"]) { this.escHeld += dt; if (this.escHeld > 3) { this.escHeld = 0; Input.held["Escape"] = false; App.go(new CodeScene()); } } else this.escHeld = 0;
@@ -280,7 +280,7 @@ class TitleScene {
 /* ---------- Qui juga? ---------- */
 class ProfileScene {
   constructor() { this.t = 0; this.sel = 0; this.mode = "pick"; this.newP = { name: "", animal: 0, color: 0, field: 0 }; this.jump = null; }
-  enter() { Music.play("menu"); if (!Profiles.list.length) this.mode = "new"; }
+  enter() { Music.play("menu", "players"); if (!Profiles.list.length) this.mode = "new"; }
   slots() { const s = Profiles.list.slice(); if (s.length < 30) s.push(null); return s; }
   update(dt) { this.t += dt; if (this.jump) { this.jump.t += dt; if (this.jump.t > 0.9) { const p = this.jump.p; this.jump = null; Profiles.cur = p; Store.set("lastProfile", p.id); App.go(!p.calib || p.redoCalib ? new VoyageScene(p) : new IslandScene(p, { intro: true })); } } }
   draw(ctx) {
@@ -398,7 +398,7 @@ class IslandScene {
     this.levels = Store.get("levels." + (profile ? profile.id : "x"), {});
     this.clouds = Array.from({ length: 7 }, (_, i) => ({ x: rand(0, WI), y: rand(100, HI - 100), s: rand(0.7, 1.3), v: rand(8, 18) }));
   }
-  enter() { Music.play("menu"); }
+  enter() { Music.play("menu", "island"); }
   level() { return this.levels[this.at] || tuneOf(this.p).level; }
   sayPlace() { } // sense veu en triar un lloc (Marc, 20-10-2026)
   goTo(id) {
@@ -631,7 +631,7 @@ function wrapText(ctx, s, x, y, maxW, lh, o = {}) {
 /* ---------- Museu ---------- */
 class MuseumScene {
   constructor(p) { this.p = p; this.sel = 0; this.t = 0; this.big = false; }
-  enter() { Music.play("piano"); }
+  enter() { Music.play("piano", "museum"); }
   update(dt) { this.t += dt; }
   draw(ctx) {
     ctx.fillStyle = ctx.createPattern(Tex.paper(512, 512, "#EFE6D2", { seed: 101 }), "repeat"); ctx.fillRect(0, 0, W, H);

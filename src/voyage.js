@@ -42,7 +42,7 @@ class VoyageScene {
     this.prog = 0; this.progT = 0; this.wake = 0; this.particles = new Particles();
     this.gulls = Array.from({ length: 4 }, () => ({ x: rand(0, W), y: rand(90, 220), v: rand(30, 55), p: rand(0, 6) }));
   }
-  enter() { Music.play("adventure"); if (introWanted({ id: "viatge" }, this.p)) setTimeout(() => Voice.say(L_("Troba cada lletra al teclat.")), 400); }
+  enter() { Music.play("adventure", "voyage"); if (introWanted({ id: "viatge" }, this.p)) setTimeout(() => Voice.say(L_("Troba cada lletra al teclat.")), 400); }
   get N() { return this.letters.length; }
   update(dt) {
     this.t += dt; this.st += dt; this.particles.update(dt);
