@@ -353,7 +353,7 @@ class ProfileScene {
     PLUSH.forEach((c, i) => { Mouse.add(px + 494 + (i % 4) * 56 - 26, py + 200 + Math.floor(i / 4) * 56 - 26, 52, 52, { click: () => { n.color = i; Sfx.play("tick"); } }); ctx.beginPath(); ctx.arc(px + 494 + (i % 4) * 56, py + 200 + Math.floor(i / 4) * 56, 22, 0, 6.28); ctx.fillStyle = c; ctx.fill(); if (i === n.color) { ctx.lineWidth = 5; ctx.strokeStyle = BRAND.tinta; ctx.stroke(); } });
     text(ctx, L_("Nom"), px + 470, py + 330, { size: 28, weight: 800, font: FONT_T, color: BRAND.tinta, align: "left" });
     rr(ctx, px + 470, py + 360, 440, 96, 18); ctx.fillStyle = BRAND.crema; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = BRAND.petroli; ctx.stroke();
-    const nm = n.name || ""; text(ctx, nm, px + 494, py + 410, { size: 56, weight: 700, align: "left", color: BRAND.ink });
+    const nm = TextIn.field("nou-jugador", n.name || "", { max: 14, lower: true, filter: /[\p{L}\p{M} ·'-]/u, onChange: (v, grew) => { n.name = v; if (grew) Sfx.play("key"); } }); text(ctx, nm, px + 494, py + 410, { size: 56, weight: 700, align: "left", color: BRAND.ink });
     const cw = measure(ctx, nm, 56); if (Math.sin(t * 6) > 0) { ctx.fillStyle = BRAND.petroli; ctx.fillRect(px + 498 + cw, py + 380, 4, 58); }
     drawButton(ctx, px + 470, py + 530, L_("Fet"), { align: "left", fs: 28, w: 200, style: "primary", click: () => this.onKey("Enter") });
     if (Profiles.list.length) drawButton(ctx, px + 690, py + 530, L_("Enrere"), { align: "left", fs: 28, w: 200, style: "light", click: () => this.onKey("Escape") });
@@ -366,10 +366,8 @@ class ProfileScene {
       const n = this.newP;
       if (k === "ArrowLeft") n.animal = (n.animal + 7) % 8; else if (k === "ArrowRight") n.animal = (n.animal + 1) % 8;
       else if (k === "ArrowUp") n.color = (n.color + 7) % 8; else if (k === "ArrowDown") n.color = (n.color + 1) % 8;
-      else if (k === "Backspace") n.name = n.name.slice(0, -1);
       else if (k === "Escape" && Profiles.list.length) this.mode = "pick";
       else if (k === "Enter" && n.name.trim()) { const nm = n.name.trim(); const p = Profiles.add(capFirst(nm), n.animal, n.color); this.mode = "pick"; this.sel = Profiles.list.indexOf(p); Sfx.play("win"); this.jump = { p, t: 0 }; Voice.say(L_("Hola, {nom}!", { nom: p.name })); }
-      else if (k.length === 1 && n.name.length < 14 && /[\p{L} ·'-]/u.test(k)) { n.name += k; Sfx.play("key"); }
       return;
     }
     const S = this.slots(), cols = 3;

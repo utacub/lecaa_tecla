@@ -103,9 +103,9 @@ const App = {
     ctx.fillStyle = BRAND.tinta; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(this.scale * this.dpr, 0, 0, this.scale * this.dpr, this.ox * this.dpr, this.oy * this.dpr);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
-    Mouse.begin();
+    Mouse.begin(); TextIn.begin();
     if (this.scene) this.scene.draw(ctx);
-    Mouse.end();
+    Mouse.end(); TextIn.end();
     if (this.iris) this.drawIris(ctx, dt);
     ctx.restore();
   },
@@ -137,6 +137,13 @@ const Input = {
   down(e) {
     if (e.ctrlKey || e.metaKey) return;
     let k = e.key;
+    // mentre s'escriu en un camp de text (TextIn), les lletres les gestiona el camp; només passen les tecles de control
+    if (TextIn.owns(e)) {
+      if (e.isComposing || e.keyCode === 229 || !["Enter", "Escape", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) return;
+      e.preventDefault();
+      if (!App.iris && App.scene && App.scene.onKey) App.scene.onKey(k, e);
+      return;
+    }
     if (k === "Dead" || k === "Shift" || k === "Alt" || k === "AltGraph" || k === "CapsLock" || k === "Control" || k === "Meta") return;
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "Backspace", "Tab", "Enter", "Escape"].includes(k)) e.preventDefault();
     if (k.length === 1) { e.preventDefault(); k = k.toLocaleLowerCase("ca"); }
@@ -146,6 +153,55 @@ const Input = {
     if (App.scene && App.scene.onKey) App.scene.onKey(k, e);
   },
   up(e) { let k = e.key; if (k.length === 1) k = k.toLocaleLowerCase("ca"); this.held[k] = false; if (App.scene && App.scene.onKeyUp) App.scene.onKeyUp(k, e); },
+};
+
+/* ---------- camps de text (nom del jugador, contrasenyes) ----------
+   Els camps es dibuixen al llenç, però el text s'escriu en un <input> real i invisible que té el focus.
+   Així el sistema compon els accents i les dièresis (tecles mortes: ´ + a = á) i els mètodes d'entrada:
+   a ChromeOS aquesta composició només es fa quan el focus és en un camp editable, i un keydown sobre el
+   llenç no porta mai la lletra accentuada. Ús, en mode immediat com Mouse.add, a cada fotograma del draw:
+     TextIn.field("nom", valor, { max, filter: /regex d'un caràcter permès/, lower, onChange: v => ... });
+   Si un fotograma no declara cap camp, l'input es desactiva i el teclat torna als jocs. */
+const TextIn = {
+  el: null, id: null, opts: null, used: false, composing: false,
+  make() {
+    if (this.el) return this.el;
+    const el = this.el = document.createElement("input");
+    el.type = "text"; el.autocomplete = "off"; el.spellcheck = false; el.setAttribute("autocapitalize", "off"); el.setAttribute("aria-hidden", "true");
+    // invisible però focusable (display:none o visibility:hidden no reben el focus); 16 px evita el zoom dels mòbils
+    el.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none;z-index:-1";
+    el.addEventListener("compositionstart", () => { this.composing = true; });
+    el.addEventListener("compositionend", () => { this.composing = false; this.sync(); });
+    el.addEventListener("input", e => { if (!e.isComposing && !this.composing) this.sync(); });
+    // si es clica al llenç el focus marxa de l'input: es recupera mentre el camp continuï actiu
+    el.addEventListener("blur", () => { if (this.id) setTimeout(() => { if (this.id && document.activeElement !== el) el.focus({ preventScroll: true }); }, 0); });
+    document.body.appendChild(el);
+    return el;
+  },
+  clean(v) {
+    const o = this.opts || {};
+    if (o.lower) v = v.toLocaleLowerCase("ca");
+    v = v.normalize("NFC");
+    if (o.filter) v = Array.from(v).filter(c => o.filter.test(c)).join("");
+    return Array.from(v).slice(0, o.max || 24).join("");
+  },
+  sync() {
+    const el = this.el, o = this.opts; if (!el || !o) return;
+    const v = this.clean(el.value);
+    if (v !== el.value) el.value = v;
+    if (v !== this.value) { const grew = v.length > (this.value || "").length; this.value = v; if (o.onChange) o.onChange(v, grew); }
+  },
+  field(id, value, opts = {}) {
+    const el = this.make(); this.used = true; this.opts = opts;
+    if (this.id !== id) { this.id = id; this.composing = false; el.value = value; this.value = value; }
+    else if (!this.composing && value !== this.value) { el.value = value; this.value = value; } // el joc ha canviat el valor (p. ex. l'ha buidat)
+    if (document.activeElement !== el) el.focus({ preventScroll: true });
+    // el text a mitja composició (p. ex. «´» abans de la vocal) es mostra perquè l'usuari vegi que la tecla ha funcionat
+    return this.composing ? el.value : this.value;
+  },
+  owns(e) { return !!(this.id && this.el && e.target === this.el); },
+  begin() { this.used = false; },
+  end() { if (!this.used && this.id) { this.id = null; this.opts = null; this.composing = false; if (this.el) { this.el.value = ""; this.el.blur(); } } },
 };
 
 /* ---------- ratolí: només per als menús (dins dels jocs, tot és amb el teclat) ----------
